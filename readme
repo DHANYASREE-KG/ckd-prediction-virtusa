@@ -1,0 +1,168 @@
+# PredictMed – CKD Deterioration Prediction Model
+
+## 1. Overview
+
+PredictMed is an experimental machine learning project developed to predict the risk of Chronic Kidney Disease (CKD) deterioration over a 180-day prediction horizon.
+
+The model uses synthetic longitudinal healthcare data, including laboratory measurements, vital signs and kidney function indicators, to identify patterns associated with future CKD deterioration.
+
+**Model selected:** Calibrated Random Forest Classifier  
+**Framework:** Scikit-learn  
+**Prediction Horizon:** 180 Days  
+**Dataset:** Synthetic Longitudinal CKD Dataset
+
+---
+
+## 2. Dataset Preparation
+
+The model was developed using an expanded synthetic longitudinal CKD dataset.
+
+### Dataset Statistics
+
+| Parameter | Value |
+|---|---:|
+| Synthetic patients | 10,000 |
+| Total prediction examples | 130,026 |
+| Prediction horizons | 90 and 180 days |
+| Eligible 180-day examples | 55,553 |
+| Positive examples | 967 |
+| Negative examples | 54,586 |
+
+The original prediction examples contained missing values in several important features. Therefore, historical laboratory and vital-sign records were used to reconstruct the model features.
+
+### Dataset Distribution
+
+The 180-day eligible dataset was divided into three patient-level subsets.
+
+| Dataset | Examples | Patients |
+|---|---:|---:|
+| Training | 38,962 | 7,000 |
+| Validation | 8,240 | 1,500 |
+| Testing | 8,351 | 1,500 |
+| **Total** | **55,553** | **10,000** |
+
+Patient-level splitting ensured that the same patient did not appear across training, validation and test sets.
+
+---
+
+## 3. Feature Engineering
+
+A leakage-safe feature engineering process was implemented to reconstruct historical patient information.
+
+### Feature Extraction Rules
+
+- A 365-day historical lookback window was used.
+- Laboratory records were included only when their report datetime was on or before the prediction cutoff.
+- Vital-sign measurements were restricted to measurements before the prediction cutoff.
+- Missing values were handled through preprocessing pipelines.
+- Future information was excluded from model input features.
+
+### Model Features
+
+The final model used 26 clinical features.
+
+**Kidney Function**
+- Latest eGFR
+- Previous eGFR
+- eGFR change
+- eGFR observation count
+- Days since latest eGFR
+
+**Laboratory Measurements**
+- Creatinine
+- BUN
+- Urea
+- UACR
+- Urine albumin
+- Potassium
+- Sodium
+- Bicarbonate
+- Calcium
+- Albumin
+- Hemoglobin
+- Hematocrit
+- HbA1c
+- Fasting glucose
+
+**Vital Signs**
+- Systolic blood pressure
+- Diastolic blood pressure
+- Heart rate
+- Respiratory rate
+- Temperature
+- SpO2
+- BMI
+
+---
+
+## 4. Model Development
+
+Two classification algorithms were developed and compared.
+
+### A. Logistic Regression
+
+Configuration:
+- Median imputation for missing values.
+- Missing-value indicators.
+- StandardScaler normalization.
+- Class-weight balancing.
+- Maximum iterations: 3000.
+- Regularization parameter C: 0.5.
+
+### B. Random Forest Classifier
+
+Configuration:
+- Number of estimators: 400.
+- Maximum depth: 10.
+- Minimum samples per leaf: 10.
+- Class weight: balanced_subsample.
+- Parallel processing enabled.
+- Random state: 42.
+
+Both models were trained using the training dataset and evaluated using validation and test datasets.
+
+---
+
+## 5. Model Calibration
+
+The dataset had a highly imbalanced outcome distribution, with only 967 positive examples among 55,553 eligible 180-day examples.
+
+To improve probability estimates, sigmoid calibration was applied using Scikit-learn's `CalibratedClassifierCV`.
+
+### Calibration Configuration
+
+| Parameter | Value |
+|---|---|
+| Calibration method | Sigmoid |
+| Cross-validation folds | 3 |
+| Model candidates | Logistic Regression, Random Forest |
+| Selected provisional model | Random Forest |
+
+Calibration was fitted using training data only.
+
+The classification threshold was selected using validation results, not by optimizing on the test set.
+
+**Selected Random Forest threshold:** 0.1281986 (approximately 12.82%).
+
+---
+
+## 6. Model Evaluation
+
+The calibrated Random Forest was evaluated on the held-out test dataset.
+
+### Final Test Results
+
+| Metric | Result |
+|---|---:|
+| ROC-AUC | 0.8680 |
+| PR-AUC | 0.1001 |
+| Brier Score | 0.015962 |
+| Precision | 0.0962 |
+| Recall / Sensitivity | 0.3788 |
+| Specificity | 0.9620 |
+| F1-Score | 0.1534 |
+| F2-Score | 0.2385 |
+
+### Evaluation Summary
+
+- ROC-AUC of 0.868
